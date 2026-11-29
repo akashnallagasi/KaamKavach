@@ -103,6 +103,11 @@ export function Settings({ user, onUserUpdate, onLogout }) {
   const [role, setRole] = useState(user?.role || 'Site Contractor');
   const [languagePreference, setLanguagePreference] = useState(user?.languagePreference || 'en-IN');
   const [statusMsg, setStatusMsg] = useState('');
+  const [dbHealth, setDbHealth] = useState(null);
+
+  useEffect(() => {
+    api.get('/health').then((res) => setDbHealth(res.data)).catch(() => {});
+  }, []);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -183,6 +188,27 @@ export function Settings({ user, onUserUpdate, onLogout }) {
               </p>
             )}
           </form>
+        </div>
+
+        <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 shadow-sm flex items-center justify-between gap-4">
+          <div>
+            <h3 className="font-headline text-title-lg text-light-on-surface">Database Connection</h3>
+            <p className="font-body text-body-md text-light-on-surface-variant">
+              Active storage: <strong>{dbHealth?.databaseMode || 'Checking...'}</strong>
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label text-label-sm ${
+              dbHealth?.mongodbConnected
+                ? 'bg-success-container text-on-success-container'
+                : 'bg-warning-container text-on-warning-container'
+            }`}
+          >
+            <span className="material-symbols-outlined text-label-sm">
+              {dbHealth?.mongodbConnected ? 'cloud_done' : 'storage'}
+            </span>
+            <span>{dbHealth?.mongodbConnected ? 'MongoDB Atlas Active' : 'Local Fallback'}</span>
+          </span>
         </div>
 
         <div className="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

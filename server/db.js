@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const dns = require('dns');
 
 let isConnected = false;
 
@@ -6,6 +7,15 @@ async function connectDB() {
   if (isConnected) return mongoose.connection;
 
   const mongoURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/kaamkavach';
+
+  // Ensure SRV DNS lookups work on Windows/restrictive local DNS
+  if (mongoURI.startsWith('mongodb+srv://')) {
+    try {
+      dns.setServers(['8.8.8.8', '1.1.1.1']);
+    } catch (e) {
+      // ignore if restricted
+    }
+  }
 
   try {
     const conn = await mongoose.connect(mongoURI, {

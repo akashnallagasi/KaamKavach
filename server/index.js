@@ -51,10 +51,12 @@ async function getFullWorkerSummary(userId, worker) {
 
 // Health check
 app.get('/api/health', (req, res) => {
+  const connected = isConnected();
   res.json({
     status: 'ok',
     service: 'KaamKavach API',
-    mongodbConnected: isConnected(),
+    mongodbConnected: connected,
+    databaseMode: connected ? 'MongoDB Atlas' : 'Local JSON Fallback',
     timestamp: new Date().toISOString(),
   });
 });
@@ -760,10 +762,10 @@ app.post('/api/demo/seed', authMiddleware, async (req, res) => {
 // Start Server
 async function start() {
   await connectDB();
-  await ensureDemoAccount();
   app.listen(PORT, () => {
     console.log(`[KaamKavach Server] Running on http://localhost:${PORT}`);
   });
+  ensureDemoAccount().catch((err) => console.error('[KaamKavach Seed] Error:', err.message));
 }
 
 start();
