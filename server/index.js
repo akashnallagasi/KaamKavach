@@ -18,7 +18,28 @@ const { seedDemoDataForUser, ensureDemoAccount } = require('./seed');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: process.env.CLIENT_URL || true, credentials: true }));
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow non-browser clients (curl/healthchecks) or dev mode without CLIENT_URL
+      if (!origin) return callback(null, true);
+      if (process.env.NODE_ENV !== 'production' && allowedOrigins.length === 0) {
+        return callback(null, true);
+      }
+      const cleanOrigin = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 // Helper: get today's YYYY-MM-DD
@@ -761,11 +782,16 @@ app.post('/api/demo/seed', authMiddleware, async (req, res) => {
 
 // Start Server
 async function start() {
-  await connectDB();
-  app.listen(PORT, () => {
-    console.log(`[KaamKavach Server] Running on http://localhost:${PORT}`);
-  });
-  ensureDemoAccount().catch((err) => console.error('[KaamKavach Seed] Error:', err.message));
+  try {
+    await connectDB();
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`[KaamKavach Server] Running on http://0.0.0.0:${PORT}`);
+    });
+    ensureDemoAccount().catch((err) => console.error('[KaamKavach Seed] Error:', err.message));
+  } catch (err) {
+    console.error('[KaamKavach Server] Startup aborted:', err.message);
+    process.exit(1);
+  }
 }
 
 start();

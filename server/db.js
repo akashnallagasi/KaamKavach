@@ -1,12 +1,15 @@
 const mongoose = require('mongoose');
 const dns = require('dns');
 
-let isConnected = false;
-
 async function connectDB() {
-  if (isConnected) return mongoose.connection;
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
 
-  const mongoURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/kaamkavach';
+  const isProd = process.env.NODE_ENV === 'production';
+  const mongoURI = process.env.MONGODB_URI || (!isProd ? 'mongodb://127.0.0.1:27017/kaamkavach' : '');
+
+  if (!mongoURI) {
+    throw new Error('[KaamKavach DB] MONGODB_URI is required in production.');
+  }
 
   // Ensure SRV DNS lookups work on Windows/restrictive local DNS
   if (mongoURI.startsWith('mongodb+srv://')) {
@@ -19,17 +22,24 @@ async function connectDB() {
 
   try {
     const conn = await mongoose.connect(mongoURI, {
-      serverSelectionTimeoutMS: 4000,
-      connectTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 6000,
     });
-    isConnected = true;
     console.log(`[KaamKavach DB] MongoDB connected: ${conn.connection.host}`);
     return conn.connection;
   } catch (err) {
+    if (isProd) {
+      console.error(`[KaamKavach DB] FATAL: MongoDB Atlas connection failed in production (${err.message}).`);
+      throw err;
+    }
     console.warn(`[KaamKavach DB] Notice: MongoDB connection failed (${err.message}).`);
-    console.warn(`[KaamKavach DB] Running with fallback database mode so all features remain functional for testing and demo.`);
+    console.warn(`[KaamKavach DB] Running with development fallback database mode.`);
     return null;
   }
 }
 
-module.exports = { connectDB, isConnected: () => isConnected };
+function isConnected() {
+  return mongoose.connection.readyState === 1;
+}
+
+module.exports = { connectDB, isConnected };
